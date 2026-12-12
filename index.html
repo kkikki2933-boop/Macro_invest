@@ -1,1 +1,197 @@
-file:///C:/Users/kkikki22/Downloads/index%20(1).html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>US 매크로 대시보드</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fafaf8;--card:#fff;--tx:#1c1c1a;--mu:#6b6b66;--bd:#e2e1dc;--ac:#185fa5}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#161615;--card:#212120;--tx:#ececE8;--mu:#9b9b94;--bd:#3a3a37;--ac:#6fb0ee}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.5}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab,.s{padding:8px 16px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;cursor:pointer;font-size:14px}
+.s{padding:5px 10px;font-size:12px;border-radius:6px}
+.tab.on,.s.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.grp{font-size:12px;color:var(--mu);margin:8px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--bd);border-radius:999px;font-size:13px;cursor:pointer;background:var(--bg)}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block;opacity:.35}
+.chip.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.chip.on i{opacity:1}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+.cv{position:relative;height:380px}
+.sl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;align-items:center;margin-top:12px}
+input[type=range]{width:100%}
+#msg{font-size:13px;color:var(--mu);min-height:20px;margin-top:6px}
+.err{color:#c0392b}
+.hide{display:none}
+.news a{display:block;color:var(--tx);text-decoration:none;padding:10px 0;border-bottom:1px solid var(--bd)}
+.news a:last-child{border-bottom:0}
+.news b{font-size:14px}
+.news small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>📈 US 매크로 대시보드</h1>
+<div class="tabs"><button class="tab on" data-t="ind">지표 차트</button><button class="tab" data-t="news">뉴스</button></div>
+
+<section id="ind">
+  <div class="card">
+    <div id="chips"></div>
+    <div class="row">
+      <button class="s" id="all">전체 선택</button><button class="s" id="none">전체 해제</button>
+      <label><input type="checkbox" id="norm"> 정규화(0~100)</label>
+    </div>
+    <div id="msg"></div>
+  </div>
+  <div class="card">
+    <div class="cv"><canvas id="ch"></canvas></div>
+    <div class="sl">
+      <span id="l1"></span><input type="range" id="r1" min="0" value="0">
+      <span id="l2"></span><input type="range" id="r2" min="0">
+    </div>
+    <div class="row"><span style="color:var(--mu)">빠른 선택:</span>
+      <button class="s" data-y="1">1년</button><button class="s" data-y="3">3년</button>
+      <button class="s" data-y="5">5년</button><button class="s" data-y="10">10년</button>
+      <button class="s" data-y="20">전체</button></div>
+  </div>
+</section>
+
+<section id="news" class="hide">
+  <div class="card">
+    <div class="row" style="margin:0 0 8px">
+      <button class="s on" data-f="all">전체</button><button class="s" data-f="tech">IT·기술</button>
+    </div>
+    <div id="nl" class="news">불러오는 중...</div>
+  </div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// [id, 이름, 그룹, 색, API 경로, 단위 설명]
+var D = [
+ ["cpi","CPI 전년비(%)","물가","#d85a30","/api/fred?series=CPIAUCSL&units=pc1"],
+ ["core","근원 CPI 전년비(%)","물가","#993c1d","/api/fred?series=CPILFESL&units=pc1"],
+ ["shel","주거비 전년비(%)","물가","#ba7517","/api/fred?series=CUSR0000SAH1&units=pc1"],
+ ["eng","에너지 전년비(%)","물가","#639922","/api/fred?series=CPIENGSL&units=pc1"],
+ ["food","식품 전년비(%)","물가","#0f6e56","/api/fred?series=CPIUFDSL&units=pc1"],
+ ["un","실업률(%)","고용","#185fa5","/api/fred?series=UNRATE"],
+ ["wage","시간당 임금 전년비(%)","고용","#3c3489","/api/fred?series=CES0500000003&units=pc1"],
+ ["phl","필라델피아 연준 제조업지수","경기","#534ab7","/api/fred?series=GACDFSA066MSFRBPHI"],
+ ["emp","뉴욕 연준 Empire State 지수","경기","#7f77dd","/api/fred?series=GACDISA066MSFRBNY"],
+ ["vix","VIX (일별)","시장 심리","#a32d2d","/api/fred?series=VIXCLS"],
+ ["fg","Fear & Greed (2020~)","시장 심리","#085041","/api/feargreed"]
+];
+var store = {}, sel = {cpi:1, core:1}, loading = {};
+var now = new Date(), base = new Date(Date.UTC(now.getUTCFullYear()-20, now.getUTCMonth(), 1));
+var N = 20*12 + 1;
+function msAt(i){ return Date.UTC(base.getUTCFullYear(), base.getUTCMonth()+i, 1); }
+function fmt(ms){ return new Date(ms).toISOString().slice(0,7); }
+
+var $ = function(id){ return document.getElementById(id); };
+var r1=$("r1"), r2=$("r2"), nm=$("norm"), msg=$("msg");
+r1.max = r2.max = N-1; r1.value = 0; r2.value = N-1;
+
+var groups = {};
+D.forEach(function(d){
+  if(!groups[d[2]]){
+    var g=document.createElement("div");
+    g.innerHTML='<div class="grp">'+d[2]+'</div><div class="chips"></div>';
+    $("chips").appendChild(g); groups[d[2]]=g.querySelector(".chips");
+  }
+  var c=document.createElement("div"); c.className="chip"; c.style.setProperty("--c",d[3]);
+  c.innerHTML='<i style="background:'+d[3]+'"></i>'+d[1];
+  c.onclick=function(){ sel[d[0]]=!sel[d[0]]; autoNorm(); load(d).then(draw); draw(); };
+  d.chip=c; groups[d[2]].appendChild(c);
+});
+
+function autoNorm(){ nm.checked = D.filter(function(d){return sel[d[0]];}).length > 1; }
+
+function load(d){
+  if(!sel[d[0]] || store[d[0]] || loading[d[0]]) return Promise.resolve();
+  loading[d[0]] = true; msg.className=""; msg.textContent = d[1]+" 불러오는 중...";
+  return fetch(d[4]).then(function(r){ return r.json().then(function(j){
+    if(!r.ok) throw new Error(j.error||r.status);
+    store[d[0]] = j.data; msg.textContent="";
+  });}).catch(function(e){
+    sel[d[0]]=false; msg.className="err"; msg.textContent = d[1]+" 실패: "+e.message;
+  }).then(function(){ loading[d[0]]=false; });
+}
+
+var chart = new Chart($("ch"), {
+  type:"line", data:{datasets:[]},
+  options:{
+    responsive:true, maintainAspectRatio:false, animation:false, parsing:false,
+    interaction:{mode:"nearest", axis:"x", intersect:false},
+    elements:{point:{radius:0}, line:{borderWidth:2}},
+    plugins:{legend:{labels:{boxWidth:12}},
+      tooltip:{callbacks:{title:function(i){return new Date(i[0].parsed.x).toISOString().slice(0,10);}}}},
+    scales:{x:{type:"linear", ticks:{maxTicksLimit:9, callback:function(v){return fmt(v);}}}}
+  }
+});
+
+function draw(){
+  var a=+r1.value, b=+r2.value;
+  if(a>=b){ if(document.activeElement===r1){r1.value=b-1;} else {r2.value=a+1;} a=+r1.value; b=+r2.value; }
+  var lo=msAt(a), hi=msAt(b);
+  $("l1").textContent="시작 "+fmt(lo); $("l2").textContent="끝 "+fmt(hi);
+  var ds=[];
+  D.forEach(function(d){
+    d.chip.classList.toggle("on", !!sel[d[0]]);
+    if(!sel[d[0]] || !store[d[0]]) return;
+    var s = store[d[0]].filter(function(p){ return p.x>=lo && p.x<=hi; });
+    if(nm.checked && s.length){
+      var ys=s.map(function(p){return p.y;}), mn=Math.min.apply(0,ys), mx=Math.max.apply(0,ys);
+      s = s.map(function(p){ return {x:p.x, y:(p.y-mn)/(mx-mn||1)*100}; });
+    }
+    ds.push({label:d[1], data:s, borderColor:d[3], backgroundColor:d[3]});
+  });
+  chart.data.datasets=ds; chart.update();
+}
+r1.oninput=r2.oninput=nm.onchange=draw;
+$("all").onclick=function(){ D.forEach(function(d){sel[d[0]]=1;}); autoNorm(); Promise.all(D.map(load)).then(draw); draw(); };
+$("none").onclick=function(){ sel={}; autoNorm(); draw(); };
+document.querySelectorAll("[data-y]").forEach(function(b){ b.onclick=function(){
+  r2.value=N-1; r1.value=Math.max(0, N-1-(+b.dataset.y)*12); draw(); }; });
+
+// 탭 / 뉴스
+var newsItems=null, filt="all";
+document.querySelectorAll(".tab").forEach(function(t){ t.onclick=function(){
+  document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("on",x===t);});
+  $("ind").classList.toggle("hide", t.dataset.t!=="ind");
+  $("news").classList.toggle("hide", t.dataset.t!=="news");
+  if(t.dataset.t==="news" && !newsItems) loadNews();
+};});
+document.querySelectorAll("[data-f]").forEach(function(b){ b.onclick=function(){
+  filt=b.dataset.f;
+  document.querySelectorAll("[data-f]").forEach(function(x){x.classList.toggle("on",x===b);});
+  renderNews(); };});
+function loadNews(){
+  fetch("/api/news").then(function(r){return r.json().then(function(j){
+    if(!r.ok) throw new Error(j.error||r.status); newsItems=j.items; renderNews(); });})
+  .catch(function(e){ $("nl").textContent="뉴스 로딩 실패: "+e.message; });
+}
+var TECH=/\b(AI|chip|chips|semiconductor|Nvidia|Apple|Microsoft|Google|Alphabet|Amazon|Meta|Tesla|software|cloud|tech|OpenAI|Intel|AMD)\b/i;
+function renderNews(){
+  var box=$("nl"); box.textContent="";
+  var list=(newsItems||[]).filter(function(n){ return filt==="all" || TECH.test(n.title+" "+(n.summary||"")); });
+  if(!list.length){ box.textContent="표시할 기사가 없습니다."; return; }
+  list.forEach(function(n){
+    var a=document.createElement("a"); a.href=n.url; a.target="_blank"; a.rel="noopener noreferrer";
+    var b=document.createElement("b"); b.textContent=n.title;
+    var s=document.createElement("small"); s.textContent=n.source+" · "+new Date(n.time).toLocaleString("ko-KR");
+    a.appendChild(b); a.appendChild(s); box.appendChild(a);
+  });
+}
+
+autoNorm();
+Promise.all(D.map(load)).then(draw); draw();
+</script>
+</body>
+</html>
