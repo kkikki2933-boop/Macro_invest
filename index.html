@@ -47,11 +47,14 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mu)
 .sl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px;align-items:center;margin-top:24px;color:var(--mu)}
 input[type=range]{width:100%;accent-color:#070709}
 .hide{display:none}
-.news a{display:block;padding:20px 0;border-bottom:1px solid var(--hair);color:var(--ink);text-decoration:none}
-.news a:last-child{border-bottom:0}
-.news b{font-size:18px;line-height:1.35;display:block}
-.news small{display:block;margin-top:6px;font-size:13px;color:var(--mu)}
-.news a:hover b{text-decoration:underline}
+
+.ncard{background:var(--card);border-radius:28px;padding:24px;margin-bottom:12px}
+.ncard b{font-size:19px;line-height:1.35;font-weight:800;display:block}
+.ncard p{margin:10px 0 0;font-size:15px;color:var(--mu);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ncard small{display:block;margin-top:12px;font-size:13px;color:var(--mu)}
+.ncard a{display:inline-block;margin-top:16px;height:38px;line-height:38px;padding:0 20px;border-radius:999px;background:#fff;color:var(--ink);font-size:14px;font-weight:700;text-decoration:none}
+.ncard a:hover{background:var(--ink);color:#fff}
+#nend{text-align:center;font-size:13px;color:var(--mu);margin:16px 0 0}
 footer{margin:var(--sec) 16px 16px;background:var(--card);border-radius:28px;padding:32px 24px}
 footer p{margin:0 auto;font-size:13px;color:var(--mu);max-width:1100px}
 @media (max-width:640px){:root{--sec:44px}.hero{padding:56px 20px}.cv{height:340px}.card{padding:16px}.lead{font-size:16px}}
@@ -107,6 +110,8 @@ footer p{margin:0 auto;font-size:13px;color:var(--mu);max-width:1100px}
       <button class="btn sm" data-f="tech">IT·기술</button>
     </div>
     <div id="nl" class="news">불러오는 중...</div>
+    <div id="sent" style="height:1px"></div>
+    <p id="nend"></p>
   </div></div>
 </section>
 
@@ -220,16 +225,27 @@ function loadNews(){
   .catch(function(e){ $("nl").textContent="뉴스 로딩 실패: "+e.message; });
 }
 var TECH=/\b(AI|chip|chips|semiconductor|Nvidia|Apple|Microsoft|Google|Alphabet|Amazon|Meta|Tesla|software|cloud|tech|OpenAI|Intel|AMD)\b/i;
+var PAGE=5, shown=0, curList=[];
+var obs=("IntersectionObserver" in window)?new IntersectionObserver(function(e){ if(e[0].isIntersecting && shown<curList.length) more(); },{rootMargin:"300px"}):null;
+function more(){
+  var box=$("nl"), end=Math.min(shown+PAGE, curList.length);
+  for(var i=shown;i<end;i++){
+    var n=curList[i], c=document.createElement("div"); c.className="ncard";
+    var b=document.createElement("b"); b.textContent=n.title; c.appendChild(b);
+    if(n.summary){ var p=document.createElement("p"); p.textContent=n.summary; c.appendChild(p); }
+    var m=document.createElement("small"); m.textContent=n.source+" · "+new Date(n.time).toLocaleString("ko-KR"); c.appendChild(m);
+    var a=document.createElement("a"); a.href=n.url; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent="기사 보기"; c.appendChild(a);
+    box.appendChild(c);
+  }
+  shown=end;
+  $("nend").textContent = shown>=curList.length ? "모든 기사를 불러왔습니다 ("+curList.length+"건)" : "아래로 내리면 5개씩 더 나옵니다";
+  if(obs){ obs.unobserve($("sent")); obs.observe($("sent")); }
+}
 function renderNews(){
-  var box=$("nl"); box.textContent="";
-  var list=(newsItems||[]).filter(function(n){ return filt==="all" || TECH.test(n.title+" "+(n.summary||"")); });
-  if(!list.length){ box.textContent="표시할 기사가 없습니다."; return; }
-  list.forEach(function(n){
-    var a=document.createElement("a"); a.href=n.url; a.target="_blank"; a.rel="noopener noreferrer";
-    var b=document.createElement("b"); b.textContent=n.title;
-    var s=document.createElement("small"); s.textContent=n.source+" · "+new Date(n.time).toLocaleString("ko-KR");
-    a.appendChild(b); a.appendChild(s); box.appendChild(a);
-  });
+  var box=$("nl"); box.textContent=""; shown=0;
+  curList=(newsItems||[]).filter(function(n){ return filt==="all" || TECH.test(n.title+" "+(n.summary||"")); });
+  if(!curList.length){ box.textContent="표시할 기사가 없습니다."; $("nend").textContent=""; return; }
+  more();
 }
 
 autoNorm();
